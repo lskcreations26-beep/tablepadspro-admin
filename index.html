@@ -516,13 +516,14 @@ if(sessionStorage.getItem('tpp-admin-auth') === '1'){
               <th style="padding:10px 12px;">Email</th>
               <th style="padding:10px 12px;">Phone</th>
               <th style="padding:10px 12px;">Address</th>
+              <th style="padding:10px 12px;">Context</th>
               <th style="padding:10px 12px;">Source</th>
               <th style="padding:10px 12px;">Status</th>
               <th style="padding:10px 12px;border-radius:0 8px 0 0;">Date & Time</th>
             </tr>
           </thead>
           <tbody id="leads-body">
-            <tr><td colspan="7" style="padding:20px;text-align:center;color:var(--text-muted);">Loading...</td></tr>
+            <tr><td colspan="8" style="padding:20px;text-align:center;color:var(--text-muted);">Loading...</td></tr>
           </tbody>
         </table>
       </div>
@@ -1851,7 +1852,7 @@ function fetchLeads() {
       leadsData = d.leads || [];
       renderLeads();
     }).catch(() => {
-      document.getElementById('leads-body').innerHTML = '<tr><td colspan="7" style="padding:20px;text-align:center;color:#e55;">Could not load leads from server.</td></tr>';
+      document.getElementById('leads-body').innerHTML = '<tr><td colspan="8" style="padding:20px;text-align:center;color:#e55;">Could not load leads from server.</td></tr>';
     });
 }
 
@@ -1859,7 +1860,7 @@ function renderLeads() {
   const tbody = document.getElementById('leads-body');
   const count = document.getElementById('leads-count');
   if(!leadsData.length) {
-    tbody.innerHTML = '<tr><td colspan="7" style="padding:20px;text-align:center;color:var(--text-muted);">No leads yet. Leads are captured when visitors share their info through swatches, kit, in-home, or chat.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" style="padding:20px;text-align:center;color:var(--text-muted);">No leads yet. Leads are captured when visitors share their info through swatches, kit, in-home, or chat.</td></tr>';
     count.textContent = '0 leads total';
     return;
   }
@@ -1872,7 +1873,8 @@ function renderLeads() {
       <td style="padding:9px 12px;font-weight:600;">${l.name||'—'}</td>
       <td style="padding:9px 12px;">${l.email ? '<a href="mailto:'+l.email+'" style="color:var(--brand);">'+l.email+'</a>' : '—'}</td>
       <td style="padding:9px 12px;">${l.phone||'—'}</td>
-      <td style="padding:9px 12px;font-size:11.5px;color:var(--text-muted);">${l.address||l.message||'—'}</td>
+      <td style="padding:9px 12px;font-size:11.5px;color:var(--text-muted);">${l.address && l.address.length < 100 && /\d/.test(l.address) ? l.address : '—'}</td>
+      <td style="padding:9px 12px;font-size:11.5px;color:var(--text-muted);" title="${(l.message||'').replace(/"/g,'&quot;')}">${(l.message||'').substring(0,60)+(l.message&&l.message.length>60?'...':'') || '—'}</td>
       <td style="padding:9px 12px;font-size:11.5px;">${l.source||'Direct'}</td>
       <td style="padding:9px 12px;">
         <select onchange="updateLeadStatus('${l.email||''}','${l.phone||''}',this.value)"
@@ -1896,9 +1898,11 @@ function updateLeadStatus(email, phone, status) {
 
 function exportLeadsCSV() {
   if(!leadsData.length){ showToast('⚠️','No leads to export'); return; }
-  const rows = [['Full Name','Email','Phone','Address','Source','Date & Time']];
+  const rows = [['Full Name','Email','Phone','Address','Context','Source','Status','Date & Time']];
   leadsData.forEach(l => rows.push([
-    l.name||'', l.email||'', l.phone||'', l.address||l.message||'', l.source||'', l.time||''
+    l.name||'', l.email||'', l.phone||'',
+    (l.address && l.address.length < 80 && /\d/.test(l.address)) ? l.address : '',
+    l.message||'', l.source||'', l.status||'new', l.time||''
   ]));
   const csv = rows.map(r => r.map(v => '"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a = document.createElement('a');
