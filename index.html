@@ -304,6 +304,7 @@ function checkLogin(){
   if(pw === ADMIN_PASSWORD){
     document.getElementById('tpp-login').style.display = 'none';
     sessionStorage.setItem('tpp-admin-auth', '1');
+    if(typeof startDashboard === 'function') startDashboard();
   } else {
     const err = document.getElementById('login-error');
     err.style.display = 'block';
@@ -674,21 +675,21 @@ const SERVER = 'https://tablepadspro-chatbot-production.up.railway.app';
 
 /* ── PRODUCTS from tablepadspro.com ── */
 const PRODUCTS = [
-  {name:'Rectangular Table Pad',price:'From $185',url:'https://tablepadspro.com/products/rectangular-table-pad-185',img:'https://tablepadspro.com/cdn/shop/files/Rectangular_table_pad_Birch.png?v=1776293896&width=400',keys:['rectangular','rectangle','square','dining table pad']},
-  {name:'Custom Table Pad (Oval/Curved)',price:'From $199',url:'https://tablepadspro.com/products/custom-table-pad-279',img:'https://tablepadspro.com/cdn/shop/files/Curvedendstablepad_1.jpg?v=1747989325&width=400',keys:['oval','egg','curved','racetrack']},
-  {name:'Round Table Pad',price:'From $195',url:'https://tablepadspro.com/products/round-table-pad',img:'https://tablepadspro.com/cdn/shop/files/72_Round_table.jpg?v=1757386861&width=400',keys:['round','circle','circular']},
-  {name:'Hexagon & Octagon Table Pad',price:'From $215',url:'https://tablepadspro.com/products/hexagon-octagon-table-pad-copy',img:'https://tablepadspro.com/cdn/shop/files/AP1GczNR2RUaGda7VwJJxuzm-JrF-dVz.png?v=1776276020&width=400',keys:['hexagon','octagon','hex','oct']},
-  {name:'Custom Table Pad Extender',price:'$289',url:'https://tablepadspro.com/products/custom-table-pad-extender',img:'https://tablepadspro.com/cdn/shop/files/AP1GczOUs4cYzo6q-_9S1ZSzHii0btN9.png?v=1760914219&width=400',keys:['extender','extend','bigger','more seats','extra space']},
-  {name:'Round Table Pad Extender',price:'$279',url:'https://tablepadspro.com/products/table-extender',img:'https://tablepadspro.com/cdn/shop/files/Round_Extender.jpg?v=1760902691&width=400',keys:['round extender']},
-  {name:'Extension Leaf Pad',price:'$145',url:'https://tablepadspro.com/products/extension-leaf-pad',img:'https://tablepadspro.com/cdn/shop/files/IMG_2036.jpg?v=1760919105&width=400',keys:['leaf pad','leaf protection','extension leaf']},
-  {name:'Elite Collection Table Pad',price:'$349',url:'https://tablepadspro.com/products/elite-collection-table-pad',img:'https://tablepadspro.com/cdn/shop/files/IMG_2038.jpg?v=1748609301&width=400',keys:['elite','premium','high end','luxury']},
-  {name:'Buffet & Server Pads',price:'$199',url:'https://tablepadspro.com/products/buffet-server-pads',img:'https://tablepadspro.com/cdn/shop/files/5foramazon_1.jpg?v=1747992567&width=400',keys:['buffet','server','sideboard','console']},
-  {name:'Coffee, Cocktail & End Table Pad',price:'$189',url:'https://tablepadspro.com/products/coffee-cocktail-or-end-table-pad',img:'https://tablepadspro.com/cdn/shop/files/Coffee_table.png?v=1768593422&width=400',keys:['coffee table','cocktail','end table','small table']},
-  {name:'Pool Table Protective Pad',price:'$399',url:'https://tablepadspro.com/products/pool-table-protector-pad',img:'https://tablepadspro.com/cdn/shop/files/PHOTO-2025-12-25-10-51-08.jpg?v=1766693721&width=400',keys:['pool table','billiard','pool']},
-  {name:'Game Table Protective Pad',price:'$399',url:'https://tablepadspro.com/products/game-table-protective-pad',img:'https://tablepadspro.com/cdn/shop/files/PHOTO-2025-12-25-10-48-29_e2259814-adaf-406f-aaae-739da5375165.jpg?v=1766693272&width=400',keys:['game table','ping pong','shuffleboard','air hockey']},
-  {name:'Conference Table Protector Pad',price:'$449',url:'https://tablepadspro.com/products/conference-table-protector-pad',img:'https://tablepadspro.com/cdn/shop/files/AE7C09B1-1973-4553-8E73-CD0FA819634D_1.jpg?v=1747995100&width=400',keys:['conference','office','boardroom','meeting room']},
+  {name:'Rectangular Table Pad',price:'From $249',url:'https://tablepadspro.com/products/rectangular-table-pad-185',img:'https://tablepadspro.com/cdn/shop/files/Rectangular_table_pad_Birch.png?v=1776293896&width=400',keys:['rectangular','rectangle','square','dining table pad']},
+  {name:'Custom Table Pad (Oval/Curved)',price:'From $249',url:'https://tablepadspro.com/products/custom-table-pad-279',img:'https://tablepadspro.com/cdn/shop/files/Curvedendstablepad_1.jpg?v=1747989325&width=400',keys:['oval','egg','curved','racetrack']},
+  {name:'Round Table Pad',price:'From $249',url:'https://tablepadspro.com/products/round-table-pad',img:'https://tablepadspro.com/cdn/shop/files/72_Round_table.jpg?v=1757386861&width=400',keys:['round','circle','circular']},
+  {name:'Hexagon & Octagon Table Pad',price:'From $249',url:'https://tablepadspro.com/products/hexagon-octagon-table-pad',img:'https://tablepadspro.com/cdn/shop/files/AP1GczNR2RUaGda7VwJJxuzm-JrF-dVz.png?v=1776276020&width=400',keys:['hexagon','octagon','hex','oct']},
+  {name:'Custom Table Pad Extender',price:'From $399',url:'https://tablepadspro.com/products/custom-table-pad-extender',img:'https://tablepadspro.com/cdn/shop/files/AP1GczOUs4cYzo6q-_9S1ZSzHii0btN9.png?v=1760914219&width=400',keys:['extender','extend','bigger','more seats','extra space']},
+  {name:'Round Table Pad Extender',price:'From $399',url:'https://tablepadspro.com/products/table-extender',img:'https://tablepadspro.com/cdn/shop/files/Round_Extender.jpg?v=1760902691&width=400',keys:['round extender']},
+  {name:'Extension Leaf Pad',price:'$155',url:'https://tablepadspro.com/products/extension-leaf-pad',img:'https://tablepadspro.com/cdn/shop/files/IMG_2036.jpg?v=1760919105&width=400',keys:['leaf pad','leaf protection','extension leaf']},
+  {name:'Elite Collection Table Pad',price:'From $399',url:'https://tablepadspro.com/products/elite-collection-table-pad',img:'https://tablepadspro.com/cdn/shop/files/IMG_2038.jpg?v=1748609301&width=400',keys:['elite','premium','high end','luxury']},
+  {name:'Buffet & Server Pads',price:'From $199',url:'https://tablepadspro.com/products/buffet-server-pads',img:'https://tablepadspro.com/cdn/shop/files/5foramazon_1.jpg?v=1747992567&width=400',keys:['buffet','server','sideboard','console']},
+  {name:'Coffee, Cocktail & End Table Pad',price:'From $199',url:'https://tablepadspro.com/products/coffee-cocktail-or-end-table-pad',img:'https://tablepadspro.com/cdn/shop/files/Coffee_table.png?v=1768593422&width=400',keys:['coffee table','cocktail','end table','small table']},
+  {name:'Pool Table Protective Pad',price:'From $399',url:'https://tablepadspro.com/products/pool-table-protector-pad',img:'https://tablepadspro.com/cdn/shop/files/PHOTO-2025-12-25-10-51-08.jpg?v=1766693721&width=400',keys:['pool table','billiard','pool']},
+  {name:'Game Table Protective Pad',price:'From $399',url:'https://tablepadspro.com/products/game-table-protective-pad',img:'https://tablepadspro.com/cdn/shop/files/PHOTO-2025-12-25-10-48-29_e2259814-adaf-406f-aaae-739da5375165.jpg?v=1766693272&width=400',keys:['game table','ping pong','shuffleboard','air hockey']},
+  {name:'Conference Table Protector Pad',price:'From $449',url:'https://tablepadspro.com/products/conference-table-protector-pad',img:'https://tablepadspro.com/cdn/shop/files/AE7C09B1-1973-4553-8E73-CD0FA819634D_1.jpg?v=1747995100&width=400',keys:['conference','office','boardroom','meeting room']},
   {name:'Table Pad Storage Bags',price:'$45',url:'https://tablepadspro.com/products/table-pad-storage-bags',img:'https://tablepadspro.com/cdn/shop/files/image_4_4.png?v=1747993365&width=400',keys:['storage bag','bag','store']},
-  {name:'Desk Mat / Pad',price:'$85',url:'https://tablepadspro.com/products/desk-mat-pad',img:'https://tablepadspro.com/cdn/shop/files/Untitled_design_17.png?v=1748247986&width=400',keys:['desk','desk mat','desk pad','office desk']},
+  {name:'Desk Mat / Pad',price:'From $85',url:'https://tablepadspro.com/products/desk-mat-pad',img:'https://tablepadspro.com/cdn/shop/files/Untitled_design_17.png?v=1748247986&width=400',keys:['desk','desk mat','desk pad','office desk']},
 ];
 
 /* ── SAMPLE ORDERS (for order status lookup) ── */
@@ -2163,22 +2164,29 @@ window.addEventListener('load',()=>{
       <div style="font-size:14px;font-weight:500;color:var(--text);">No visitor selected</div>
       <div style="font-size:12.5px;line-height:1.6;">When customers chat on tablepadspro.com<br>they will appear in the sidebar on the left.</div>
     </div>`;
-  renderQA();fetchAnalytics();fetchRealLogs();fetchLeads();
+  renderQA(); // local Q&A only — no customer data
   document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
-  // Poll for real conversations every 5 seconds
+  // SECURITY: never load customer data (leads, logs, live conversations,
+  // analytics) until the admin has authenticated this browser session.
+  if(sessionStorage.getItem('tpp-admin-auth') === '1'){ startDashboard(); }
+});
+
+// All data fetching + polling lives here so it can only run AFTER login
+// (called from checkLogin on success, or above on reload if already authed).
+let dashboardStarted=false;
+function startDashboard(){
+  if(dashboardStarted) return;
+  dashboardStarted=true;
+  fetchAnalytics(); fetchRealLogs(); fetchLeads();
   pollConversations();
   setInterval(pollConversations, 5000);
-  // Fetch logs and analytics every 30 seconds
-  fetchRealLogs();
-  fetchAnalytics();
   setInterval(fetchRealLogs, 30000);
   setInterval(fetchAnalytics, 30000);
-  // Update active visitors count in analytics
   setInterval(()=>{
     const el=document.getElementById('s-emails');
     if(el) el.textContent=Object.keys(activeConversations).length;
   }, 5000);
-});
+}
 </script>
 </body>
 </html>
