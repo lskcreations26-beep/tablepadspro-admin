@@ -1654,7 +1654,7 @@ function renderLogs(f){
   if(items.length===0){el.innerHTML='<p style="font-size:12.5px;color:var(--text-muted);padding:10px 0;">No conversations found.</p>';return;}
   el.innerHTML=items.map((l)=>`
     <div class="log-item" onclick="openModal(${logs.indexOf(l)})">
-      <div class="log-hd"><span class="log-name">${l.name}${l.email?` — <span style="font-weight:400;color:var(--text-muted)">${l.email}</span>`:''}</span><span class="log-time">${l.time}</span></div>
+      <div class="log-hd"><span class="log-name">${l.name}${l.email?` — <span style="font-weight:400;color:var(--text-muted)">${l.email}</span>`:''}</span><span class="log-time">${fmtDate(l.createdAt||l.time)}</span></div>
       <div class="log-preview">${l.preview}</div>
       <div class="log-tags">${l.tags.map(t=>`<span class="ltag ${t}">${t}</span>`).join('')}${l.ord?`<span class="ltag" style="background:var(--accent-light);color:#7a5c28;">${l.ord}</span>`:''}<span style="margin-left:auto;font-size:10.5px;color:var(--brand);">View →</span></div>
       <div class="email-status"><div class="email-dot"></div>Logged to tablepadspro@gmail.com</div>
@@ -1664,7 +1664,7 @@ function clearLogs(){if(confirm('Clear all conversation logs?')){logs=[];renderL
 function openModal(i){
   const l=logs[i];
   document.getElementById('modal-title').textContent=l.name;
-  document.getElementById('modal-sub').textContent=[l.time,l.email,l.ord].filter(Boolean).join(' · ');
+  document.getElementById('modal-sub').textContent=[fmtDate(l.createdAt||l.time),l.email,l.ord].filter(Boolean).join(' · ');
   const body=document.getElementById('modal-body');
   const convo=l.convo||[];
   body.innerHTML=convo.length===0?`<p style="font-size:12px;color:var(--text-muted);text-align:center;padding:16px;">No transcript available.</p>`:
@@ -1683,16 +1683,10 @@ function exportCSV(){
 
 /* ── ANALYTICS ── */
 function updateStats(){
-  document.getElementById('s-convos').textContent=sessionStats.convos;
-  document.getElementById('s-leads').textContent=sessionStats.leads;
-  document.getElementById('s-emails').textContent=sessionStats.emails;
-  document.getElementById('s-resolved').textContent=sessionStats.convos>0?Math.round((sessionStats.convos-0)/sessionStats.convos*100)+'%':'0%';
-  const tq=document.getElementById('top-questions');
-  if(sessionStats.questions.length>0){
-    const counts={};
-    sessionStats.questions.forEach(q=>{const k=q.slice(0,45);counts[k]=(counts[k]||0)+1;});
-    tq.innerHTML=Object.entries(counts).slice(0,5).map(([q,c])=>`<div class="fr"><span class="fq">${q}</span><span class="fcnt">${c}</span><div class="fbar" style="width:${Math.min(c*20,60)}px;"></div></div>`).join('');
-  }
+  // The Analytics tab is driven by REAL server data via fetchAnalytics().
+  // The in-page simulator used to overwrite those cards with session counts —
+  // notably setting "Avg Rating" to a meaningless percentage. Kept as a no-op
+  // so the many simulator callers don't need changing, and the real numbers stay.
 }
 function clearAnalytics(){
   sessionStats={convos:0,leads:0,emails:0,questions:[]};
@@ -1857,6 +1851,15 @@ function fetchLeads() {
     });
 }
 
+// Compact, readable date for a lead/conversation (e.g. "May 26, 2026, 3:45 PM").
+// Prefers the ISO createdAt; falls back to the stored localized string.
+function fmtDate(raw){
+  if(!raw) return '—';
+  const d = new Date(raw);
+  if(isNaN(d.getTime())) return typeof raw === 'string' ? raw : '—';
+  return d.toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'});
+}
+
 function renderLeads() {
   const tbody = document.getElementById('leads-body');
   const count = document.getElementById('leads-count');
@@ -1865,17 +1868,27 @@ function renderLeads() {
     count.textContent = '0 leads total';
     return;
   }
-  count.textContent = leadsData.length + ' lead' + (leadsData.length===1?'':'s') + ' total';
+  // Always show newest first — sort by ISO createdAt, falling back to time.
+  const rows = [...leadsData].sort((a,b) => new Date(b.createdAt||b.time||0) - new Date(a.createdAt||a.time||0));
+  const named = rows.filter(l => l.name && l.name !== 'Website Visitor').length;
+  count.textContent = rows.length + ' lead' + (rows.length===1?'':'s') + ' total · ' + named + ' with a name';
   const statusColors = {new:'#e8f4e8', contacted:'#fff8e1', quoted:'#e3f2fd', ordered:'#f3e5f5', closed:'#fce4ec'};
   const statusLabels = {new:'🟢 New', contacted:'📞 Contacted', quoted:'💰 Quoted', ordered:'🛒 Ordered', closed:'❌ Closed'};
-  tbody.innerHTML = leadsData.map((l,i) => {
+  tbody.innerHTML = rows.map((l,i) => {
     const st = l.status || 'new';
+    const anon = !l.name || l.name === 'Website Visitor';
+    const nameCell = anon
+      ? '<span style="color:var(--text-muted);font-style:italic;">Website Visitor</span>'
+      : l.name;
+    const hasAddr = l.address && l.address.length < 100 && /\d/.test(l.address);
+    const msg = (l.message||'').trim();
+    const msgCell = msg ? (msg.substring(0,60)+(msg.length>60?'…':'')) : '—';
     return `<tr style="background:${i%2===0?'#fff':'var(--surface2)'};border-bottom:1px solid var(--border);">
-      <td style="padding:9px 12px;font-weight:600;">${l.name||'—'}</td>
+      <td style="padding:9px 12px;font-weight:600;">${nameCell}</td>
       <td style="padding:9px 12px;">${l.email ? '<a href="mailto:'+l.email+'" style="color:var(--brand);">'+l.email+'</a>' : '—'}</td>
       <td style="padding:9px 12px;">${l.phone||'—'}</td>
-      <td style="padding:9px 12px;font-size:11.5px;color:var(--text-muted);">${l.address && l.address.length < 100 && /\d/.test(l.address) ? l.address : '—'}</td>
-      <td style="padding:9px 12px;font-size:11.5px;color:var(--text-muted);" title="${(l.message||'').replace(/"/g,'&quot;')}">${(l.message||'').substring(0,60)+(l.message&&l.message.length>60?'...':'') || '—'}</td>
+      <td style="padding:9px 12px;font-size:11.5px;color:var(--text-muted);">${hasAddr ? l.address : '—'}</td>
+      <td style="padding:9px 12px;font-size:11.5px;color:var(--text-muted);" title="${msg.replace(/"/g,'&quot;')}">${msgCell}</td>
       <td style="padding:9px 12px;font-size:11.5px;">${l.source||'Direct'}</td>
       <td style="padding:9px 12px;">
         <select onchange="updateLeadStatus('${l.email||''}','${l.phone||''}',this.value)"
@@ -1883,7 +1896,7 @@ function renderLeads() {
           ${Object.entries(statusLabels).map(([v,lbl])=>`<option value="${v}" ${st===v?'selected':''}>${lbl}</option>`).join('')}
         </select>
       </td>
-      <td style="padding:9px 12px;font-size:11px;color:var(--text-muted);">${l.time||'—'}</td>
+      <td style="padding:9px 12px;font-size:11px;color:var(--text-muted);white-space:nowrap;">${fmtDate(l.createdAt||l.time)}</td>
     </tr>`;
   }).join('');
 }
@@ -2128,7 +2141,7 @@ function selectConversation(sessionId) {
   const initials = conv.visitorName.split(' ').map(w=>w[0]).join('').substring(0,2) || 'V';
   document.getElementById('c-avi').textContent = initials;
   document.getElementById('c-nm').textContent = conv.visitorName;
-  document.getElementById('c-pg').textContent = conv.page;
+  document.getElementById('c-pg').textContent = conv.page + (conv.startTime ? ' · started ' + fmtDate(conv.startTime) : '');
   document.getElementById('ord-pill').style.display = 'none';
   currentVis = {nm: conv.visitorName, ini: initials, pg: conv.page, ord: 'null'};
   const msgs = document.getElementById('msgs');
