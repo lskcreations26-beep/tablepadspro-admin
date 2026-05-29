@@ -341,6 +341,7 @@ if(sessionStorage.getItem('tpp-admin-auth') === '1'){
     <button class="tab" onclick="sw('training')">🎓 Training</button>
     <button class="tab" onclick="sw('logs')">📋 Logs</button>
     <button class="tab" onclick="sw('leads')">🎯 Leads</button>
+    <button class="tab" onclick="sw('cta')">📥 Requests</button>
     <button class="tab" onclick="sw('ratings')">⭐ Ratings</button>
     <button class="tab" onclick="sw('analytics')">📊 Analytics</button>
     <button class="tab" onclick="sw('settings')">⚙️ Settings</button>
@@ -525,6 +526,42 @@ if(sessionStorage.getItem('tpp-admin-auth') === '1'){
           </thead>
           <tbody id="leads-body">
             <tr><td colspan="8" style="padding:20px;text-align:center;color:var(--text-muted);">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- CTA REQUESTS -->
+  <div class="panel" id="panel-cta">
+    <div class="logs-wrap">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+        <div style="font-family:'Cormorant Garamond',serif;font-size:20px;font-weight:600;color:var(--text);">📥 Action Requests</div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <div id="cta-filter" style="display:flex;gap:5px;">
+            <button class="lf-tag active" onclick="filterCTA(this,'open')">🔵 Open</button>
+            <button class="lf-tag" onclick="filterCTA(this,'all')">All</button>
+            <button class="lf-tag" onclick="filterCTA(this,'done')">✅ Done</button>
+          </div>
+          <button class="export-btn" onclick="fetchCTA()">🔄 Refresh</button>
+        </div>
+      </div>
+      <div id="cta-count" style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">Loading requests...</div>
+      <div style="overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+          <thead>
+            <tr style="background:var(--brand);color:#fff;text-align:left;">
+              <th style="padding:10px 12px;border-radius:8px 0 0 0;">Request</th>
+              <th style="padding:10px 12px;">Name</th>
+              <th style="padding:10px 12px;">Contact</th>
+              <th style="padding:10px 12px;">Address</th>
+              <th style="padding:10px 12px;">Details</th>
+              <th style="padding:10px 12px;">Date &amp; Time</th>
+              <th style="padding:10px 12px;border-radius:0 8px 0 0;">Status</th>
+            </tr>
+          </thead>
+          <tbody id="cta-body">
+            <tr><td colspan="7" style="padding:20px;text-align:center;color:var(--text-muted);">Loading...</td></tr>
           </tbody>
         </table>
       </div>
@@ -1507,12 +1544,13 @@ function ar(el){el.style.height='auto';el.style.height=Math.min(el.scrollHeight,
 
 /* ── TABS ── */
 function sw(tab){
-  const tabs=['chat','training','logs','leads','ratings','analytics','settings'];
+  const tabs=['chat','training','logs','leads','cta','ratings','analytics','settings'];
   document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',tabs[i]===tab));
   document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
   document.getElementById('panel-'+tab).classList.add('active');
   if(tab==='logs'){fetchRealLogs();}
   if(tab==='leads'){fetchLeads();}
+  if(tab==='cta'){fetchCTA();}
   if(tab==='ratings'){fetchRatings();}
   if(tab==='analytics'){fetchAnalytics();}
   if(tab==='training'){loadQAFromServer();loadCommandsFromServer();renderProducts();}
@@ -1930,6 +1968,61 @@ function exportLeadsCSV() {
   showToast('📥','Leads exported to CSV!');
 }
 
+/* ── CTA REQUESTS ── */
+let ctaData = [];
+let ctaFilter = 'open';
+function fetchCTA(){
+  fetch(ADMIN_SERVER + '/admin/cta')
+    .then(r => r.json())
+    .then(d => { ctaData = d.cta || []; renderCTA(); })
+    .catch(() => { document.getElementById('cta-body').innerHTML = '<tr><td colspan="7" style="padding:20px;text-align:center;color:#e55;">Could not load requests from server.</td></tr>'; });
+}
+function filterCTA(el, f){
+  document.querySelectorAll('#cta-filter .lf-tag').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  ctaFilter = f;
+  renderCTA();
+}
+function renderCTA(){
+  const tbody = document.getElementById('cta-body');
+  const count = document.getElementById('cta-count');
+  let rows = [...ctaData].sort((a,b) => new Date(b.createdAt||b.time||0) - new Date(a.createdAt||a.time||0));
+  if(ctaFilter !== 'all') rows = rows.filter(c => (c.status||'open') === ctaFilter);
+  const openTotal = ctaData.filter(c => (c.status||'open') === 'open').length;
+  count.textContent = ctaData.length + ' request' + (ctaData.length===1?'':'s') + ' total · ' + openTotal + ' open';
+  if(!rows.length){
+    tbody.innerHTML = '<tr><td colspan="7" style="padding:20px;text-align:center;color:var(--text-muted);">No ' + (ctaFilter==='all'?'':ctaFilter+' ') + 'requests. They appear here when a visitor asks for swatches, a pattern kit, an in-home visit, or an order status.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows.map((c,i) => {
+    const done = (c.status||'open') === 'done';
+    return `<tr style="background:${done?'#f3f6f3':(i%2===0?'#fff':'var(--surface2)')};border-bottom:1px solid var(--border);${done?'opacity:.6;':''}">
+      <td style="padding:9px 12px;font-weight:600;white-space:nowrap;">${c.label||c.type||'—'}</td>
+      <td style="padding:9px 12px;">${c.name||'—'}</td>
+      <td style="padding:9px 12px;font-size:11.5px;">${c.email?('<a href="mailto:'+c.email+'" style="color:var(--brand);">'+c.email+'</a>'):''}${c.phone?('<div style="color:var(--text-muted);">'+c.phone+'</div>'):''}${(!c.email&&!c.phone)?'—':''}</td>
+      <td style="padding:9px 12px;font-size:11.5px;color:var(--text-muted);">${c.address||'—'}</td>
+      <td style="padding:9px 12px;font-size:11.5px;color:var(--text-muted);">${c.details||'—'}</td>
+      <td style="padding:9px 12px;font-size:11px;color:var(--text-muted);white-space:nowrap;">${fmtDate(c.createdAt||c.time)}</td>
+      <td style="padding:9px 12px;white-space:nowrap;">
+        ${done
+          ? '<span style="color:#16a34a;font-weight:600;">✅ Done</span> <button onclick="updateCTAStatus(\''+c.id+'\',\'open\')" style="margin-left:6px;font-size:10.5px;padding:2px 7px;border-radius:6px;border:1px solid var(--border);background:#fff;cursor:pointer;">Reopen</button>'
+          : '<button onclick="updateCTAStatus(\''+c.id+'\',\'done\')" style="font-size:11.5px;padding:4px 11px;border-radius:6px;border:none;background:var(--brand);color:#fff;cursor:pointer;font-weight:600;">Mark done</button>'}
+      </td>
+    </tr>`;
+  }).join('');
+}
+function updateCTAStatus(id, status){
+  const c = ctaData.find(x => x.id === id);
+  if(c) c.status = status; // optimistic
+  renderCTA();
+  fetch(ADMIN_SERVER + '/admin/cta/status', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ id, status })
+  }).then(r=>r.json())
+  .then(d => { if(d.ok) showToast(status==='done'?'✅':'🔵', status==='done'?'Marked done':'Reopened'); })
+  .catch(() => showToast('⚠️','Could not update — try Refresh'));
+}
+
 /* ── RATINGS ── */
 let ratingsData = [];
 function fetchRatings() {
@@ -2194,7 +2287,7 @@ let dashboardStarted=false;
 function startDashboard(){
   if(dashboardStarted) return;
   dashboardStarted=true;
-  fetchAnalytics(); fetchRealLogs(); fetchLeads();
+  fetchAnalytics(); fetchRealLogs(); fetchLeads(); fetchCTA();
   pollConversations();
   setInterval(pollConversations, 5000);
   setInterval(fetchRealLogs, 30000);
