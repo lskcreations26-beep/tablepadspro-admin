@@ -296,17 +296,22 @@ textarea.fi{min-height:80px;resize:vertical;line-height:1.5;}
 
 <script>
 // ── PASSWORD PROTECTION ──
-// Change 'TablePads2024!' to any password you want
-const ADMIN_PASSWORD = 'TablePads2024!';
-
-function checkLogin(){
+// The password you type IS the server admin token. It is validated against the API
+// and never hard-coded here (this file is public). Set ADMIN_TOKEN in Railway to the
+// same value to lock the server. Until ADMIN_TOKEN is set the server accepts any
+// password (today's behavior) — setting it activates the real lock with no code change.
+async function checkLogin(){
   const pw = document.getElementById('login-pw').value;
-  if(pw === ADMIN_PASSWORD){
-    document.getElementById('tpp-login').style.display = 'none';
+  const err = document.getElementById('login-error');
+  localStorage.setItem('tpp-admin-token', pw); // the patched fetch attaches this on /admin calls
+  try {
+    const r = await fetch(ADMIN_SERVER + '/admin/health'); // 200 = accepted, 401 = wrong password
+    if(r.status === 401) throw new Error('bad');
     sessionStorage.setItem('tpp-admin-auth', '1');
+    document.getElementById('tpp-login').style.display = 'none';
     if(typeof startDashboard === 'function') startDashboard();
-  } else {
-    const err = document.getElementById('login-error');
+  } catch(e){
+    localStorage.removeItem('tpp-admin-token');
     err.style.display = 'block';
     document.getElementById('login-pw').value = '';
     document.getElementById('login-pw').focus();
@@ -1997,7 +2002,7 @@ function renderCTA(){
   tbody.innerHTML = rows.map((c,i) => {
     const done = (c.status||'open') === 'done';
     return `<tr style="background:${done?'#f3f6f3':(i%2===0?'#fff':'var(--surface2)')};border-bottom:1px solid var(--border);${done?'opacity:.6;':''}">
-      <td style="padding:9px 12px;font-weight:600;white-space:nowrap;">${c.label||c.type||'—'}</td>
+      <td style="padding:9px 12px;font-weight:600;white-space:nowrap;">${c.label||c.type||'—'}${c.emailed===false?' <span title="The notification email for this request failed to send" style="background:#fee2e2;color:#b91c1c;font-size:9px;font-weight:700;padding:1px 5px;border-radius:5px;vertical-align:middle;">NOT EMAILED</span>':''}</td>
       <td style="padding:9px 12px;">${c.name||'—'}</td>
       <td style="padding:9px 12px;font-size:11.5px;">${c.email?('<a href="mailto:'+c.email+'" style="color:var(--brand);">'+c.email+'</a>'):''}${c.phone?('<div style="color:var(--text-muted);">'+c.phone+'</div>'):''}${(!c.email&&!c.phone)?'—':''}</td>
       <td style="padding:9px 12px;font-size:11.5px;color:var(--text-muted);">${c.address||'—'}</td>
@@ -2089,6 +2094,47 @@ function exportRatingsCSV() {
   showToast('📥','Ratings exported to CSV!');
 }
 const ADMIN_SERVER = 'https://tablepadspro-chatbot-production.up.railway.app';
+
+// Attach the admin token to every /admin call (except the widget-polled /admin/messages).
+// If the server rejects the token (401) the stored login is cleared and we return to the
+// password screen — so a changed ADMIN_TOKEN can't leave a stale half-broken session.
+(function(){
+  const _fetch = window.fetch;
+  window.fetch = function(url, opts){
+    opts = opts || {};
+    const isAdmin = typeof url === 'string' && url.indexOf('/admin/') !== -1 && url.indexOf('/admin/messages') === -1;
+    if(isAdmin){
+      opts.headers = Object.assign({}, opts.headers, { 'x-admin-token': localStorage.getItem('tpp-admin-token') || '' });
+    }
+    return _fetch.call(this, url, opts).then(function(r){
+      if(r.status === 401 && isAdmin && url.indexOf('/admin/health') === -1 && !window.__tppReloading){
+        window.__tppReloading = true;
+        sessionStorage.removeItem('tpp-admin-auth');
+        localStorage.removeItem('tpp-admin-token');
+        location.reload();
+      }
+      return r;
+    });
+  };
+})();
+
+// Email-down banner: poll server health so the owner is warned the instant lead emails break.
+async function checkHealth(){
+  try {
+    const r = await fetch(ADMIN_SERVER + '/admin/health');
+    const h = await r.json();
+    let b = document.getElementById('tpp-health-banner');
+    if(h && h.email && h.email.down){
+      if(!b){
+        b = document.createElement('div');
+        b.id = 'tpp-health-banner';
+        b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99998;background:#b91c1c;color:#fff;padding:10px 16px;font-size:13px;font-weight:600;text-align:center;font-family:DM Sans,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);';
+        document.body.appendChild(b);
+      }
+      b.innerHTML = '⚠️ EMAIL NOTIFICATIONS ARE DOWN — new leads are NOT being emailed to you. (' + (h.email.lastError || 'SendGrid send failed') + ') Fix your SendGrid plan/credits; this clears automatically once a send succeeds.';
+    } else if(b){ b.remove(); }
+  } catch(e){}
+}
 let activeConversations = {};
 let selectedSessionId = null;
 
@@ -2288,6 +2334,7 @@ function startDashboard(){
   if(dashboardStarted) return;
   dashboardStarted=true;
   fetchAnalytics(); fetchRealLogs(); fetchLeads(); fetchCTA();
+  checkHealth(); setInterval(checkHealth, 60000);
   pollConversations();
   setInterval(pollConversations, 5000);
   setInterval(fetchRealLogs, 30000);
