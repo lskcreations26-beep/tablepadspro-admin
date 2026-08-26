@@ -2118,6 +2118,40 @@ const ADMIN_SERVER = 'https://tablepadspro-chatbot-production.up.railway.app';
   };
 })();
 
+// Build the email-down banner. The old version always blamed SendGrid and told the owner to
+// "fix your plan/credits" — which sent him chasing the wrong provider for four days while Brevo
+// was actually rejecting an unrecognised Railway IP. Name the REAL provider and the REAL fix.
+function buildHealthBanner(e){
+  var err = e.lastError || 'send failed';
+  var provider = (e.provider || 'email').toUpperCase();
+  var down = '⚠️ EMAIL NOTIFICATIONS ARE DOWN — new leads are NOT being emailed to you.';
+
+  // How long has it been broken? Silent failure is the expensive part.
+  if(e.lastFailAt){
+    var mins = Math.floor((Date.now() - new Date(e.lastFailAt).getTime()) / 60000);
+    var since = mins < 60 ? (mins + ' min') : (mins < 1440 ? (Math.floor(mins/60) + ' hr') : (Math.floor(mins/1440) + ' days'));
+    down += ' Down for ' + since + '.';
+  }
+  if(e.failCount) down += ' ' + e.failCount + ' failed send' + (e.failCount === 1 ? '' : 's') + '.';
+
+  // Unrecognised-IP is by far the most likely failure on Railway: egress IPs change on every
+  // redeploy/restart, so an IP allowlist silently breaks the moment the container moves.
+  var ip = (err.match(/(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})/) || [])[1];
+  if(/unrecognised|unrecognized|unauthorized|not authorized|authorised_ips/i.test(err)){
+    return down + ' Cause: ' + provider + ' is blocking this server\'s IP'
+      + (ip ? ' (' + ip + ')' : '')
+      + '. Fix: <a href="https://app.brevo.com/security/authorised_ips" target="_blank" rel="noopener" style="color:#fff;text-decoration:underline;">add it to your authorised IPs</a>'
+      + ' — or remove the IP restriction, since Railway changes this IP on every redeploy. Clears automatically once a send succeeds.';
+  }
+  if(/401|403|invalid.?key|forbidden/i.test(err)){
+    return down + ' Cause: ' + provider + ' rejected the API key. Check the key in Railway → Variables. Clears automatically once a send succeeds. (' + err + ')';
+  }
+  if(/limit|quota|credit|429/i.test(err)){
+    return down + ' Cause: ' + provider + ' send limit or credits exhausted (free tier is 300/day). Clears automatically once a send succeeds. (' + err + ')';
+  }
+  return down + ' Provider: ' + provider + '. (' + err + ') Clears automatically once a send succeeds.';
+}
+
 // Email-down banner: poll server health so the owner is warned the instant lead emails break.
 async function checkHealth(){
   try {
@@ -2131,7 +2165,7 @@ async function checkHealth(){
         b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99998;background:#b91c1c;color:#fff;padding:10px 16px;font-size:13px;font-weight:600;text-align:center;font-family:DM Sans,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);';
         document.body.appendChild(b);
       }
-      b.innerHTML = '⚠️ EMAIL NOTIFICATIONS ARE DOWN — new leads are NOT being emailed to you. (' + (h.email.lastError || 'SendGrid send failed') + ') Fix your SendGrid plan/credits; this clears automatically once a send succeeds.';
+      b.innerHTML = buildHealthBanner(h.email);
     } else if(b){ b.remove(); }
   } catch(e){}
 }
